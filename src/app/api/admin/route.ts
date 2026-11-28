@@ -1077,20 +1077,21 @@ export async function POST(req: NextRequest) {
       case "lock-student": {
         const id = formData.get("id") as string;
         const lock_reason = formData.get("lock_reason") as string || null;
-        const duration = formData.get("duration") as string || "forever";
+        const duration = formData.get("duration") as string || "30d";
         if (!id || !validateUUID(id)) {
           return NextResponse.json({ error: "Invalid student ID" }, { status: 400 });
         }
+        // Policy: locks are always temporary — capped at 30 days.
+        // Permanent access is only granted via unlock-student.
         const DURATION_MS: Record<string, number> = {
           "24h": 24 * 60 * 60 * 1000,
           "72h": 72 * 60 * 60 * 1000,
           "7d": 7 * 24 * 60 * 60 * 1000,
           "30d": 30 * 24 * 60 * 60 * 1000,
         };
-        const lockExpiresAt =
-          duration !== "forever" && DURATION_MS[duration]
-            ? new Date(Date.now() + DURATION_MS[duration]).toISOString()
-            : null;
+        const lockExpiresAt = new Date(
+          Date.now() + (DURATION_MS[duration] ?? DURATION_MS["30d"]),
+        ).toISOString();
         const { error } = await service
           .from("profiles")
           .update({ is_locked: true, lock_reason, lock_expires_at: lockExpiresAt } as never)

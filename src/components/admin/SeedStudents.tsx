@@ -35,12 +35,11 @@ const LOCK_DURATIONS = [
   { value: "24h", label: "24 hours" },
   { value: "72h", label: "3 days" },
   { value: "7d", label: "7 days" },
-  { value: "30d", label: "30 days" },
-  { value: "forever", label: "Permanent (no expiry)" },
+  { value: "30d", label: "30 days (max)" },
 ];
 
 function lockExpiryLabel(expiresAt: string | null): string {
-  if (!expiresAt) return "Permanent";
+  if (!expiresAt) return "Manual review needed";
   const diff = new Date(expiresAt).getTime() - Date.now();
   if (diff <= 0) return "Expired";
   const days = Math.floor(diff / (24 * 60 * 60 * 1000));
@@ -75,7 +74,7 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
   const [lockDialogOpen, setLockDialogOpen] = useState(false);
   const [lockTarget, setLockTarget] = useState<Student | null>(null);
   const [lockReason, setLockReason] = useState("");
-  const [lockDuration, setLockDuration] = useState("forever");
+  const [lockDuration, setLockDuration] = useState("7d");
 
   useEffect(() => {
     Promise.all([
@@ -129,7 +128,7 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
   const openLockDialog = (student: Student) => {
     setLockTarget(student);
     setLockReason("");
-    setLockDuration("forever");
+    setLockDuration("7d");
     setLockDialogOpen(true);
   };
 
@@ -458,11 +457,9 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
                   <option key={d.value} value={d.value}>{d.label}</option>
                 ))}
               </select>
-              {lockDuration !== "forever" && (
-                <span className="block text-xs text-gray-500">
-                  The account unlocks automatically when the duration expires.
-                </span>
-              )}
+              <span className="block text-xs text-gray-500">
+                The account unlocks automatically when the duration expires. Locks are always temporary — use Unlock for permanent access.
+              </span>
             </label>
             <label className="block space-y-1">
               <span className="block text-sm font-medium text-gray-700">Reason (optional)</span>
