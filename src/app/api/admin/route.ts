@@ -1115,6 +1115,22 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: true });
       }
 
+      case "unlock-all-students": {
+        const { error } = await service
+          .from("profiles")
+          .update({ is_locked: false, lock_reason: null, lock_expires_at: null } as never)
+          .eq("role", "student")
+          .eq("is_locked", true);
+        if (error) throw error;
+        const { count } = await service
+          .from("profiles")
+          .select("id", { count: "exact", head: true })
+          .eq("role", "student")
+          .eq("is_locked", true);
+        logger.info({ event: "admin.unlock_all_students", message: "All students unlocked", userId: user.id });
+        return NextResponse.json({ success: true, remaining: count ?? 0 });
+      }
+
       case "mark-feedback-read": {
         const feedbackId = formData.get("id") as string;
         if (!feedbackId || !validateUUID(feedbackId)) {

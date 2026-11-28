@@ -155,6 +155,21 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
     }
   }
 
+  async function unlockAllStudents() {
+    if (!confirm(`Unlock ALL locked student accounts? This clears every lock permanently.`)) return;
+    const res = await fetch("/api/admin?action=unlock-all-students", { method: "POST" });
+    if (res.ok) {
+      const data = await res.json();
+      toast.success(`All students unlocked (${data.remaining ?? 0} still locked)`);
+      setPage(1);
+      fetchStudents();
+      fetch("/api/admin?action=student-stats").then((r) => r.json()).then((d) => { if (d) setStats(d); });
+    } else {
+      const data = await res.json();
+      toast.error(data.error || "Failed to unlock students");
+    }
+  }
+
   async function unlockStudent(student: Student) {
     const formData = new FormData();
     formData.set("id", student.id);
@@ -309,6 +324,15 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
             className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50 transition-colors"
           >
             Clear
+          </button>
+        )}
+
+        {stats && stats.locked > 0 && (
+          <button
+            onClick={unlockAllStudents}
+            className="rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-sm font-medium text-success-700 transition-colors hover:bg-success-100"
+          >
+            Unlock all ({stats.locked})
           </button>
         )}
       </div>
