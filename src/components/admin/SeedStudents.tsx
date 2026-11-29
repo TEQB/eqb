@@ -76,6 +76,10 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
   const [lockReason, setLockReason] = useState("");
   const [lockDuration, setLockDuration] = useState("7d");
 
+  const [unlockAllOpen, setUnlockAllOpen] = useState(false);
+  const [graceDays, setGraceDays] = useState("14");
+  const [unlockingAll, setUnlockingAll] = useState(false);
+
   useEffect(() => {
     Promise.all([
       fetch("/api/admin?action=faculties").then((r) => r.json()),
@@ -156,17 +160,24 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
   }
 
   async function unlockAllStudents() {
-    if (!confirm(`Unlock ALL locked student accounts? This clears every lock permanently.`)) return;
-    const res = await fetch("/api/admin?action=unlock-all-students", { method: "POST" });
+    setUnlockingAll(true);
+    const formData = new FormData();
+    formData.set("grace_days", graceDays);
+    const res = await fetch("/api/admin?action=unlock-all-students", {
+      method: "POST",
+      body: formData,
+    });
+    setUnlockingAll(false);
     if (res.ok) {
       const data = await res.json();
-      toast.success(`All students unlocked (${data.remaining ?? 0} still locked)`);
+      toast.success(`Grace period applied — restrictions resume in ${data.graceDays ?? graceDays} days`);
+      setUnlockAllOpen(false);
       setPage(1);
       fetchStudents();
       fetch("/api/admin?action=student-stats").then((r) => r.json()).then((d) => { if (d) setStats(d); });
     } else {
       const data = await res.json();
-      toast.error(data.error || "Failed to unlock students");
+      toast.error(data.error || "Failed to apply grace period");
     }
   }
 
@@ -327,14 +338,12 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
           </button>
         )}
 
-        {stats && stats.locked > 0 && (
-          <button
-            onClick={unlockAllStudents}
-            className="rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-sm font-medium text-success-700 transition-colors hover:bg-success-100"
-          >
-            Unlock all ({stats.locked})
-          </button>
-        )}
+        <button
+          onClick={() => setUnlockAllOpen(true)}
+          className="rounded-lg border border-success-300 bg-success-50 px-3 py-2 text-sm font-medium text-success-700 transition-colors hover:bg-success-100"
+        >
+          Grace period{stats && stats.locked > 0 ? ` (${stats.locked} locked)` : ""}
+        </button>
       </div>
 
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -458,6 +467,61 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
           </div>
         )}
       </div>
+
+      <Dialog open={unlockAllOpen} onOpenChange={(open) => !open && setUnlockAllOpen(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Apply grace period</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-sm text-gray-600">
+              This <strong>temporarily</strong> unlocks all students and extends everyone's upload deadline.
+              Normal lockout rules resume automatically when the period ends — nobody stays exempt forever.
+            </p>
+            <div className="space-y-2">
+              {[
+                { value: "7", label: "7 days" },
+                { value: "14", label: "14 days" },
+                { value: "30", label: "30 days (max)" },
+              ].map((d) => (
+                <label
+                  key={d.value}
+                  className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-sm transition-colors ${
+                    graceDays === d.value ? "border-primary-400 bg-primary-50 text-primary-800" : "border-gray-200 hover:bg-gray-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="grace_days"
+                    value={d.value}
+                    checked={graceDays === d.value}
+                    onChange={() => setGraceDays(d.value)}
+                    className="h-4 w-4 text-primary-600"
+                  />
+                  {d.label}
+                </label>
+              ))}
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setUnlockAllOpen(false)}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={unlockAllStudents}
+                disabled={unlockingAll}
+                className="rounded-lg bg-success-600 px-4 py-2 text-sm font-medium text-white hover:bg-success-700 disabled:opacity-50"
+              >
+                {unlockingAll ? "Applying..." : `Apply ${graceDays}-day grace period`}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={lockDialogOpen} onOpenChange={(open) => !open && setLockDialogOpen(false)}>
         <DialogContent>

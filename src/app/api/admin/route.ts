@@ -1116,19 +1116,45 @@ export async function POST(req: NextRequest) {
       }
 
       case "unlock-all-students": {
-        const { error } = await service
+        // grace_days: how long everyone gets before obligation lockouts resume.
+        // We unlock all students AND push their upload deadline out so the
+        // daily-lockout cron doesn't immediately re-lock overdue accounts.
+        const graceDays = Math.min(30, Math.max(1, parseInt(formData.get("grace_days") as string || "14", 10) || 14));
+
+        const { data: settings } = await service
+          .from("platform_settings")
+          .select("upload_obligation_days")
+          .single();
+        const obligationDays =
+          (settings as unknown as { upload_obligation_days: number } | null)?.upload_obligation_days ?? 90;
+
+        // Target last_upload_at so that deadline = now + graceDays.
+        // Only moves the clock FORWARD — never shortens a student's remaining time.
+        const targetLastUpload = new Date(
+          Date.now() - Math.max(0, obligationDays - graceDays) * 24 * 60 * 60 * 1000,
+        ).toISOString();
+
+        const { error: unlockErr } = await service
           .from("profiles")
           .update({ is_locked: false, lock_reason: null, lock_expires_at: null } as never)
           .eq("role", "student")
           .eq("is_locked", true);
-        if (error) throw error;
+        if (unlockErr) throw unlockErr;
+
+        const { error: deadlineErr } = await service
+          .from("profiles")
+          .update({ last_upload_at: targetLastUpload } as never)
+          .eq("role", "student")
+          .or(`last_upload_at.is.null,last_upload_at.lt.${targetLastUpload}`);
+        if (deadlineErr) throw deadlineErr;
+
         const { count } = await service
           .from("profiles")
           .select("id", { count: "exact", head: true })
           .eq("role", "student")
           .eq("is_locked", true);
-        logger.info({ event: "admin.unlock_all_students", message: "All students unlocked", userId: user.id });
-        return NextResponse.json({ success: true, remaining: count ?? 0 });
+        logger.info({ event: "admin.unlock_all_students", message: "Grace period applied to all students", userId: user.id, metadata: { graceDays, obligationDays } });
+        return NextResponse.json({ success: true, remaining: count ?? 0, graceDays });
       }
 
       case "mark-feedback-read": {
