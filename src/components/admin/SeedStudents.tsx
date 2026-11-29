@@ -475,7 +475,7 @@ export function StudentsTable({ secret: _secret }: { secret: string }) {
           </DialogHeader>
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
-              This <strong>temporarily</strong> unlocks all students and extends everyone's upload deadline.
+              This <strong>temporarily</strong> unlocks all students and extends the upload deadline for everyone.
               Normal lockout rules resume automatically when the period ends — nobody stays exempt forever.
             </p>
             <div className="space-y-2">
