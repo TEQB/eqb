@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { withAuthRetry, serializeAuthError, isTransientAuthError } from "@/lib/supabase/admin-retry";
 import { sendEmail } from "@/lib/mailer";
 import { renderWelcomeEmail } from "@/lib/email-templates";
+import { getSiteUrl } from "@/lib/site-url";
 
 export async function POST(req: Request) {
   const start = Date.now();
@@ -151,8 +152,7 @@ export async function POST(req: Request) {
 
     // Send welcome email (non-blocking). Content is configurable by admins via
     // platform_settings; falls back to the built-in default template.
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || process.env.VERCEL_URL || "";
-    const loginUrl = siteUrl ? `${siteUrl}/login` : "#";
+    const loginUrl = `${getSiteUrl()}/login`;
 
     try {
       const welcome = renderWelcomeEmail({

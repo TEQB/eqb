@@ -9,10 +9,13 @@ export async function POST(req: NextRequest) {
       event: "client_error",
       message: "Client-side error reported",
       error: body.message,
-      stack: body.stack,
-      digest: body.digest,
-      url: body.url,
-      userAgent: body.userAgent,
+      metadata: {
+        stack: body.stack,
+        digest: body.digest,
+        url: body.url,
+        userAgent: body.userAgent,
+        type: body.type || "error",
+      },
     });
 
     return NextResponse.json({ success: true });
