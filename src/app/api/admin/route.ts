@@ -2689,6 +2689,26 @@ Return JSON only.`;
         return NextResponse.json({ success: true });
       }
 
+      case "preview-onboarding-email": {
+        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://eqb.info";
+        const welcome = renderWelcomeEmail({
+          config: {
+            enabled: true, // preview ignores the enabled flag
+            subject: String(jsonBody?.welcome_email_subject ?? "").trim() || null,
+            body: String(jsonBody?.welcome_email_body ?? "").trim() || null,
+            html: String(jsonBody?.welcome_email_html ?? "").trim() || null,
+          },
+          name: "Amara Okafor",
+          email: "student@example.edu",
+          loginUrl: `${baseUrl}/login`,
+          hasMatric: false,
+        });
+        if (!welcome) {
+          return NextResponse.json({ error: "Failed to render welcome email" }, { status: 500 });
+        }
+        return NextResponse.json({ subject: welcome.subject, html: welcome.html });
+      }
+
       case "send-test-onboarding-email": {
         const { data: rawSettings } = await service
           .from("platform_settings")

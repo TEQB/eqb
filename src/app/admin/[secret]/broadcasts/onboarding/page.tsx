@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "@/components/ui/toaster";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const PLACEHOLDERS = ["{{name}}", "{{email}}", "{{login_url}}"];
 
@@ -14,6 +15,10 @@ export default function AdminOnboardingEmailPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [sendingTest, setSendingTest] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewSubject, setPreviewSubject] = useState("");
+  const [previewHtml, setPreviewHtml] = useState("");
 
   const [enabled, setEnabled] = useState(true);
   const [subject, setSubject] = useState("");
@@ -48,12 +53,7 @@ export default function AdminOnboardingEmailPage() {
       const res = await fetch("/api/admin?action=update-onboarding-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          welcome_email_enabled: enabled,
-          welcome_email_subject: subject,
-          welcome_email_body: body,
-          welcome_email_html: html,
-        }),
+        body: JSON.stringify(buildPayload()),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save");
@@ -65,6 +65,33 @@ export default function AdminOnboardingEmailPage() {
     }
   };
 
+  const buildPayload = () => ({
+    welcome_email_enabled: enabled,
+    welcome_email_subject: subject,
+    welcome_email_body: body,
+    welcome_email_html: html,
+  });
+
+  const handlePreview = async () => {
+    setPreviewLoading(true);
+    try {
+      const res = await fetch("/api/admin?action=preview-onboarding-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPayload()),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to render preview");
+      setPreviewSubject(data.subject ?? "");
+      setPreviewHtml(data.html ?? "");
+      setPreviewOpen(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to render preview");
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const handleTest = async () => {
     setSendingTest(true);
     try {
@@ -72,12 +99,7 @@ export default function AdminOnboardingEmailPage() {
       const saveRes = await fetch("/api/admin?action=update-onboarding-email", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          welcome_email_enabled: enabled,
-          welcome_email_subject: subject,
-          welcome_email_body: body,
-          welcome_email_html: html,
-        }),
+        body: JSON.stringify(buildPayload()),
       });
       if (!saveRes.ok) {
         const d = await saveRes.json();
@@ -252,6 +274,14 @@ export default function AdminOnboardingEmailPage() {
             </button>
             <button
               type="button"
+              onClick={handlePreview}
+              disabled={previewLoading}
+              className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50"
+            >
+              {previewLoading ? "Rendering..." : "Preview"}
+            </button>
+            <button
+              type="button"
               onClick={handleTest}
               disabled={sendingTest}
               className="rounded-lg border border-gray-300 bg-white px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50"
@@ -261,6 +291,28 @@ export default function AdminOnboardingEmailPage() {
           </div>
         </div>
       </form>
+
+      <Dialog open={previewOpen} onOpenChange={(open) => !open && setPreviewOpen(false)}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Email preview</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <p className="text-xs text-gray-500">
+              Subject: <span className="font-medium text-gray-700">{previewSubject || "(default subject)"}</span>
+            </p>
+            <p className="text-xs text-gray-400">
+              Preview uses sample data: name &quot;Amara Okafor&quot;, email student@example.edu, no matric number.
+            </p>
+            <iframe
+              title="Onboarding email preview"
+              srcDoc={previewHtml}
+              className="h-[65vh] w-full rounded-lg border border-gray-200 bg-[#FAF7F4]"
+              sandbox=""
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
