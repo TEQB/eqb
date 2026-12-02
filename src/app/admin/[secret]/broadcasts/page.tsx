@@ -306,6 +306,19 @@ export default function AdminBroadcastsPage() {
         </Link>
       </div>
 
+      {/* Tabs */}
+      <div className="flex w-fit gap-1 rounded-xl bg-gray-100 p-1">
+        <span className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-primary shadow-sm">
+          Broadcasts
+        </span>
+        <Link
+          href={`/admin/${secret}/broadcasts/onboarding`}
+          className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 transition-colors hover:text-gray-900"
+        >
+          Onboarding Email
+        </Link>
+      </div>
+
       {broadcastStats && (
         <AdminStatCards cards={[
           { label: "Total Broadcasts", value: broadcastStats.total },

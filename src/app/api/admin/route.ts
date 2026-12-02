@@ -8,6 +8,7 @@ import { withAuthRetry, serializeAuthError, isTransientAuthError } from "@/lib/s
 import { validateUUID } from "@/lib/utils";
 import { sendEmail } from "@/lib/mailer";
 import { broadcastSchema } from "@/lib/validations";
+import { renderWelcomeEmail } from "@/lib/email-templates";
 import { createNotification, notifyAdmins, notifyCourseStudents } from "@/lib/notifications";
 
 async function assertAdmin() {
@@ -869,6 +870,25 @@ export async function GET(req: NextRequest) {
             created_by_name: a.created_by ? creatorNames.get(a.created_by) ?? "Unknown" : "—",
             seen_count: readCounts.get(a.id) ?? 0,
           })),
+        });
+      }
+
+      case "onboarding-email": {
+        const { data: raw } = await service
+          .from("platform_settings")
+          .select("welcome_email_enabled, welcome_email_subject, welcome_email_body, welcome_email_html")
+          .single();
+        const s = raw as unknown as {
+          welcome_email_enabled: boolean | null;
+          welcome_email_subject: string | null;
+          welcome_email_body: string | null;
+          welcome_email_html: string | null;
+        } | null;
+        return NextResponse.json({
+          welcome_email_enabled: s?.welcome_email_enabled ?? true,
+          welcome_email_subject: s?.welcome_email_subject ?? "",
+          welcome_email_body: s?.welcome_email_body ?? "",
+          welcome_email_html: s?.welcome_email_html ?? "",
         });
       }
 
@@ -2646,6 +2666,71 @@ Return JSON only.`;
           .eq("id", id);
         if (error) throw error;
         logger.info({ event: "admin.delete_announcement", message: "Announcement deleted", userId: user.id, metadata: { id } });
+        return NextResponse.json({ success: true });
+      }
+
+      case "update-onboarding-email": {
+        const welcome_email_enabled = jsonBody?.welcome_email_enabled === true;
+        const welcome_email_subject = String(jsonBody?.welcome_email_subject ?? "").trim() || null;
+        const welcome_email_body = String(jsonBody?.welcome_email_body ?? "").trim() || null;
+        const welcome_email_html = String(jsonBody?.welcome_email_html ?? "").trim() || null;
+
+        const { data: settingsRow } = await service
+          .from("platform_settings")
+          .select("id")
+          .single();
+        const settingsId = ((settingsRow as unknown as { id: string } | null)?.id) ?? "";
+        const { error } = await service
+          .from("platform_settings")
+          .update({ welcome_email_enabled, welcome_email_subject, welcome_email_body, welcome_email_html } as never)
+          .eq("id", settingsId);
+        if (error) throw error;
+        logger.info({ event: "admin.update_onboarding_email", message: "Onboarding email settings updated", userId: user.id });
+        return NextResponse.json({ success: true });
+      }
+
+      case "send-test-onboarding-email": {
+        const { data: rawSettings } = await service
+          .from("platform_settings")
+          .select("welcome_email_enabled, welcome_email_subject, welcome_email_body, welcome_email_html")
+          .single();
+        const s = rawSettings as unknown as {
+          welcome_email_enabled: boolean | null;
+          welcome_email_subject: string | null;
+          welcome_email_body: string | null;
+          welcome_email_html: string | null;
+        } | null;
+
+        const { data: rawProfile } = await service
+          .from("profiles")
+          .select("full_name")
+          .eq("auth_user_id", user.id)
+          .single();
+        const adminName = (rawProfile as unknown as { full_name: string } | null)?.full_name || "Admin";
+        const adminEmail = user.email || "";
+        if (!adminEmail) {
+          return NextResponse.json({ error: "No email on admin account" }, { status: 400 });
+        }
+
+        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://eqb.info";
+        const welcome = renderWelcomeEmail({
+          config: {
+            enabled: true, // test send ignores the enabled flag
+            subject: s?.welcome_email_subject ?? null,
+            body: s?.welcome_email_body ?? null,
+            html: s?.welcome_email_html ?? null,
+          },
+          name: adminName,
+          email: adminEmail,
+          loginUrl: `${baseUrl}/login`,
+          hasMatric: false,
+        });
+        if (!welcome) {
+          return NextResponse.json({ error: "Failed to render welcome email" }, { status: 500 });
+        }
+
+        await sendEmail(adminEmail, `[TEST] ${welcome.subject}`, welcome.html);
+        logger.info({ event: "admin.test_onboarding_email", message: "Test onboarding email sent", userId: user.id });
         return NextResponse.json({ success: true });
       }
 
