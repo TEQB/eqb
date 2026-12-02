@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/toaster";
 import { formatSession, deriveLevelAndSemesterFromCode } from "@/lib/utils";
 import { CreateCourseForm } from "@/components/courses/CreateCourseForm";
 import { logger } from "@/lib/logger";
+import { loadDraftValue, saveDraftValue, clearDraftValue } from "@/lib/draft-files";
 
 interface Programme {
   id: string;
@@ -140,6 +141,11 @@ export function AdminUploadForm({ secret: _secret }: { secret: string }) {
   const [showAddCourse, setShowAddCourse] = useState(false);
   const [programmes, setProgrammes] = useState<Programme[]>([]);
 
+  // Draft persistence — fields in localStorage, files in IndexedDB,
+  // scoped to the signed-in admin.
+  const [uid, setUid] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+
   useEffect(() => {
     fetch("/api/admin?action=courses")
       .then((r) => r.json())
@@ -152,6 +158,70 @@ export function AdminUploadForm({ secret: _secret }: { secret: string }) {
         if (data.programmes) setProgrammes(data.programmes);
       });
   }, []);
+
+  // Restore draft once the signed-in admin is known.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!user) {
+        setDraftReady(true);
+        return;
+      }
+      const fieldsKey = `eqb:draft:admin-upload:${user.id}`;
+      const filesKey = `eqb:draft:admin-upload:files:${user.id}`;
+      try {
+        const raw = window.localStorage.getItem(fieldsKey);
+        if (raw) {
+          const draft = JSON.parse(raw) as {
+            courseId?: string;
+            year?: string;
+            semester?: string;
+            examType?: string;
+          };
+          if (draft.courseId) setCourseId(draft.courseId);
+          if (draft.year) setYear(draft.year);
+          if (draft.semester) setSemester(draft.semester);
+          if (draft.examType) setExamType(draft.examType);
+        }
+        const files = await loadDraftValue<File[]>(filesKey);
+        if (active && files && files.length > 0) {
+          setPages(files);
+          toast.info("Draft restored — your previous upload entries were kept.");
+        }
+      } catch {
+        // corrupted draft — ignore
+      }
+      setUid(user.id);
+      if (active) setDraftReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist draft whenever the form changes.
+  useEffect(() => {
+    if (!draftReady || !uid || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        `eqb:draft:admin-upload:${uid}`,
+        JSON.stringify({ courseId, year, semester, examType }),
+      );
+      const files = pages.filter((p): p is File => p !== null);
+      if (files.length > 0) {
+        saveDraftValue(`eqb:draft:admin-upload:files:${uid}`, files);
+      } else {
+        clearDraftValue(`eqb:draft:admin-upload:files:${uid}`);
+      }
+    } catch {
+      // storage unavailable — ignore
+    }
+  }, [draftReady, uid, courseId, year, semester, examType, pages]);
 
   const firstPage = pages[0];
   const selectedCourse = courses.find((c) => c.id === courseId);
@@ -200,6 +270,14 @@ export function AdminUploadForm({ secret: _secret }: { secret: string }) {
     setSemester("first");
     setExamType("examination");
     setPages([null]);
+    if (uid) {
+      try {
+        window.localStorage.removeItem(`eqb:draft:admin-upload:${uid}`);
+        clearDraftValue(`eqb:draft:admin-upload:files:${uid}`);
+      } catch {
+        // ignore
+      }
+    }
   };
 
   async function handleSubmit(e: React.FormEvent) {

@@ -13,6 +13,7 @@ import { CreateCourseForm } from "@/components/courses/CreateCourseForm";
 import { JoinSharedCourse } from "@/components/courses/JoinSharedCourse";
 import { CourseSelect } from "./CourseSelect";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { loadDraftValue, saveDraftValue, clearDraftValue } from "@/lib/draft-files";
 
 type UploadData = z.infer<typeof uploadSchema>;
 
@@ -71,6 +72,11 @@ export function UploadForm({
 
   const [showAddCourse, setShowAddCourse] = useState(false);
 
+  // Draft persistence — fields in localStorage, files in IndexedDB, both
+  // scoped to the signed-in user so drafts never leak between accounts.
+  const [uid, setUid] = useState<string | null>(null);
+  const [draftReady, setDraftReady] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -92,6 +98,55 @@ export function UploadForm({
       setValue("courseId", preselectedCourseId);
     }
   }, [preselectedCourseId, setValue]);
+
+  // Restore draft once the signed-in user is known.
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!user) {
+        setDraftReady(true);
+        return;
+      }
+      const fieldsKey = `eqb:draft:upload:${user.id}`;
+      const filesKey = `eqb:draft:upload:files:${user.id}`;
+      try {
+        const raw = window.localStorage.getItem(fieldsKey);
+        if (raw) {
+          const draft = JSON.parse(raw) as {
+            courseId?: string;
+            year?: number;
+            semester?: string;
+            examType?: string;
+          };
+          if (draft.courseId) setValue("courseId", draft.courseId);
+          if (draft.year) setValue("year", draft.year);
+          if (draft.semester) setValue("semester", draft.semester as UploadData["semester"]);
+          if (draft.examType) setValue("examType", draft.examType as UploadData["examType"]);
+        }
+        const files = await loadDraftValue<File[]>(filesKey);
+        if (active && files && files.length > 0) {
+          setPages(files);
+          toast.info("Draft restored — your previous upload entries were kept.");
+        }
+      } catch {
+        // corrupted draft — ignore
+      }
+      setUid(user.id);
+      if (active) setDraftReady(true);
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const watchedYear = watch("year");
+  const watchedSemester = watch("semester");
+  const watchedExamType = watch("examType");
 
   useEffect(() => {
     setCourses(initialCourses);
@@ -121,6 +176,31 @@ export function UploadForm({
   }, [programmes.length]);
 
   const selectedCourseId = watch("courseId");
+
+  // Persist draft whenever the form changes.
+  useEffect(() => {
+    if (!draftReady || !uid || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(
+        `eqb:draft:upload:${uid}`,
+        JSON.stringify({
+          courseId: selectedCourseId || "",
+          year: watchedYear,
+          semester: watchedSemester,
+          examType: watchedExamType,
+        }),
+      );
+      const files = pages.filter((p): p is File => p !== null);
+      if (files.length > 0) {
+        saveDraftValue(`eqb:draft:upload:files:${uid}`, files);
+      } else {
+        clearDraftValue(`eqb:draft:upload:files:${uid}`);
+      }
+    } catch {
+      // storage unavailable — ignore
+    }
+  }, [draftReady, uid, selectedCourseId, watchedYear, watchedSemester, watchedExamType, pages]);
+
   const selectedCourse =
     courses.find((c) => c.id === selectedCourseId) ||
     joinableSharedCourses.find((c) => c.id === selectedCourseId);
@@ -300,6 +380,14 @@ export function UploadForm({
       const result = await response.json();
 
       if (result.pass) {
+        try {
+          if (uid) {
+            window.localStorage.removeItem(`eqb:draft:upload:${uid}`);
+            await clearDraftValue(`eqb:draft:upload:files:${uid}`);
+          }
+        } catch {
+          // ignore cleanup errors
+        }
         toast.success("Upload approved — opening the question...");
         window.location.href = `/question/${questionId}`;
       } else {
@@ -308,7 +396,7 @@ export function UploadForm({
         toast.error(result.reason || "Upload rejected by AI review");
       }
     },
-    [pages, supabase, courses, needsJoin],
+    [pages, supabase, courses, needsJoin, uid],
   );
 
   const handlePageSelect = (index: number, file: File | null) => {

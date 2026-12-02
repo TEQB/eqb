@@ -9,6 +9,7 @@ import {
   Users, Smile, Trash2,
 } from "lucide-react";
 import { ImageViewer } from "@/components/ImageViewer";
+import { usePersistentState } from "@/lib/use-persistent-state";
 
 interface Message {
   id: string;
@@ -78,7 +79,6 @@ function StudyGroupChatPageInner() {
   const [group, setGroup] = useState<GroupDetail | null>(null);
   const [members, setMembers] = useState<GroupMember[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -98,6 +98,9 @@ function StudyGroupChatPageInner() {
   const myMembership = members.find((m) => m.is_me);
   const myProfileId = myMembership?.profile_id ?? null;
   const isAdmin = myMembership?.role === "admin";
+
+  // Unsent chat draft, persisted per group per user.
+  const [input, setInput] = usePersistentState(`eqb:draft:chat:${id}`, "", myProfileId);
   const memberMap = useMemo(() => new Map(members.map((m) => [m.profile_id, m])), [members]);
   const messageMap = useMemo(() => new Map(messages.map((m) => [m.id, m])), [messages]);
 

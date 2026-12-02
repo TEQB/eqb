@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "@/components/ui/toaster";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AdminStatCards } from "@/components/admin/AdminStatCards";
+import { usePersistentState } from "@/lib/use-persistent-state";
 
 type Broadcast = {
   id: string;
@@ -41,17 +42,17 @@ export default function AdminBroadcastsPage() {
   const [broadcasts, setBroadcasts] = useState<Broadcast[]>([]);
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [subject, setSubject] = useState("");
-  const [body, setBody] = useState("");
+  const [subject, setSubject] = usePersistentState("eqb:draft:broadcast:subject", "");
+  const [body, setBody] = usePersistentState("eqb:draft:broadcast:body", "");
 
   const [faculties, setFaculties] = useState<Faculty[]>([]);
   const [programmes, setProgrammes] = useState<Programme[]>([]);
-  const [selectedFaculty, setSelectedFaculty] = useState("");
-  const [selectedProgramme, setSelectedProgramme] = useState("");
-  const [selectedLevel, setSelectedLevel] = useState("");
+  const [selectedFaculty, setSelectedFaculty] = usePersistentState("eqb:draft:broadcast:faculty", "");
+  const [selectedProgramme, setSelectedProgramme] = usePersistentState("eqb:draft:broadcast:programme", "");
+  const [selectedLevel, setSelectedLevel] = usePersistentState("eqb:draft:broadcast:level", "");
 
-  const [recipientMode, setRecipientMode] = useState<"filter" | "specific">("filter");
-  const [selectedStudents, setSelectedStudents] = useState<StudentPreview[]>([]);
+  const [recipientMode, setRecipientMode] = usePersistentState<"filter" | "specific">("eqb:draft:broadcast:mode", "filter");
+  const [selectedStudents, setSelectedStudents] = usePersistentState<StudentPreview[]>("eqb:draft:broadcast:students", []);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<StudentPreview[]>([]);
   const [searching, setSearching] = useState(false);

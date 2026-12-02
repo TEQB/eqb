@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { usePersistentState } from "@/lib/use-persistent-state";
 import { MessageCircle, Users, Plus, ChevronRight, X } from "lucide-react";
 
 interface StudyGroup {
@@ -31,8 +32,9 @@ function CourseStudyGroupsPageInner() {
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [uid, setUid] = useState<string | null>(null);
+  const [name, setName] = usePersistentState(`eqb:draft:studygroup:${courseId}:name`, "", uid);
+  const [description, setDescription] = usePersistentState(`eqb:draft:studygroup:${courseId}:description`, "", uid);
   const [creating, setCreating] = useState(false);
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,11 @@ function CourseStudyGroupsPageInner() {
   }, [courseId]);
 
   const canCreate = groups.length < 2;
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
+  }, []);
 
   const handleGroupPress = async (group: StudyGroup) => {
     if (group.is_member) {

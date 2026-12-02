@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { toast } from "@/components/ui/toaster";
+import { usePersistentState } from "@/lib/use-persistent-state";
 
 type Announcement = {
   id: string;
@@ -34,11 +35,11 @@ export default function AdminAnnouncementsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [displayType, setDisplayType] = useState<"modal" | "banner">("modal");
-  const [durationType, setDurationType] = useState<"once" | "days" | "weeks" | "months">("once");
-  const [durationValue, setDurationValue] = useState(1);
+  const [title, setTitle] = usePersistentState("eqb:draft:announcement:title", "");
+  const [body, setBody] = usePersistentState("eqb:draft:announcement:body", "");
+  const [displayType, setDisplayType] = usePersistentState<"modal" | "banner">("eqb:draft:announcement:display", "modal");
+  const [durationType, setDurationType] = usePersistentState<"once" | "days" | "weeks" | "months">("eqb:draft:announcement:duration-type", "once");
+  const [durationValue, setDurationValue] = usePersistentState("eqb:draft:announcement:duration-value", 1);
 
   const fetchAnnouncements = useCallback(async () => {
     setLoading(true);

@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { X, Upload, AlertTriangle, CheckCircle2, ChevronUp, ChevronDown, Image as ImageIcon, Maximize2 } from "lucide-react";
 import { ImageViewer } from "@/components/question/ImageViewer";
 import { CreateCourseForm } from "@/components/courses/CreateCourseForm";
+import { usePersistentState } from "@/lib/use-persistent-state";
 
 interface ExtractedPage {
   stagedPath: string;
@@ -75,8 +76,10 @@ export function BulkUploadStaging() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [extracting, setExtracting] = useState(false);
-  const [extractedData, setExtractedData] = useState<BulkExtractResult | null>(null);
-  const [groups, setGroups] = useState<Group[]>([]);
+  // Persisted so an in-progress bulk review survives navigation — the
+  // staged files live server-side, only the review state is stored here.
+  const [extractedData, setExtractedData] = usePersistentState<BulkExtractResult | null>("eqb:draft:bulk-upload:data", null);
+  const [groups, setGroups] = usePersistentState<Group[]>("eqb:draft:bulk-upload:groups", []);
   const [courses, setCourses] = useState<ExistingCourse[]>([]);
   const [programmes, setProgrammes] = useState<Programme[]>([]);
   const [draggedPage, setDraggedPage] = useState<{ groupId: number; pageIndex: number } | null>(null);

@@ -1,10 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { sanitizeHtml } from "@/lib/utils";
 import { toast } from "@/components/ui/toaster";
+import { usePersistentState } from "@/lib/use-persistent-state";
+import { loadDraftValue, saveDraftValue, clearDraftValue } from "@/lib/draft-files";
 
 interface SolutionFormProps {
   questionId: string;
@@ -17,15 +19,54 @@ export function SolutionForm({ questionId }: SolutionFormProps) {
   const router = useRouter();
   const supabase = createClient();
   const [open, setOpen] = useState(false);
-  const [body, setBody] = useState("");
+  const [uid, setUid] = useState<string | null>(null);
+  const [body, setBody, clearBodyDraft] = usePersistentState(
+    `eqb:draft:solution:${questionId}:body`,
+    "",
+    uid,
+  );
   const [error, setError] = useState("");
   const [solutionFile, setSolutionFile] = useState<File | null>(null);
+  const [fileReady, setFileReady] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const filesKey = `eqb:draft:solution:${questionId}:file`;
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
+  }, [supabase]);
+
+  // Restore a previously attached file draft (scoped to this user).
+  useEffect(() => {
+    if (!uid) return;
+    let active = true;
+    loadDraftValue<{ u: string | null; f: File | null }>(filesKey)
+      .then((d) => {
+        if (!active) return;
+        if (d && d.u === uid && d.f) setSolutionFile(d.f);
+        setFileReady(true);
+      })
+      .catch(() => setFileReady(true));
+    return () => {
+      active = false;
+    };
+  }, [uid, filesKey]);
+
+  // Persist the attached file draft.
+  useEffect(() => {
+    if (!uid || !fileReady) return;
+    if (solutionFile) {
+      saveDraftValue(filesKey, { u: uid, f: solutionFile });
+    } else {
+      clearDraftValue(filesKey);
+    }
+  }, [uid, fileReady, solutionFile, filesKey]);
+
   const resetForm = () => {
-    setBody("");
+    clearBodyDraft();
     setSolutionFile(null);
+    clearDraftValue(filesKey);
     setError("");
     if (fileInputRef.current) fileInputRef.current.value = "";
   };

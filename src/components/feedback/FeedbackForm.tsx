@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "@/components/ui/toaster";
+import { createClient } from "@/lib/supabase/client";
+import { usePersistentState } from "@/lib/use-persistent-state";
 
 export function FeedbackForm() {
-  const [message, setMessage] = useState("");
+  const [uid, setUid] = useState<string | null>(null);
+  const [message, setMessage] = usePersistentState("eqb:draft:feedback", "", uid);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => setUid(data.user?.id ?? null));
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
