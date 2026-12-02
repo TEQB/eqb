@@ -116,17 +116,27 @@ export default function BrowsePage() {
   useEffect(() => {
     load();
 
-    const supabase = createClient();
-    const channel = supabase
-      .channel("browse-courses")
-      .on("postgres_changes", { event: "*", schema: "public", table: "courses" }, () => load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "programme_courses" }, () => load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "shared_course_requests" }, () => load())
-      .subscribe();
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping browse realtime");
+      return;
+    }
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    try {
+      const supabase = createClient();
+      const channel = supabase
+        .channel("browse-courses")
+        .on("postgres_changes", { event: "*", schema: "public", table: "courses" }, () => load())
+        .on("postgres_changes", { event: "*", schema: "public", table: "programme_courses" }, () => load())
+        .on("postgres_changes", { event: "*", schema: "public", table: "shared_course_requests" }, () => load())
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup browse realtime:", error);
+    }
   }, [search]);
 
   if (loading) {

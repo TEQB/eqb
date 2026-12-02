@@ -64,19 +64,30 @@ export function NotificationBell({ light, onCountChange }: Props) {
     fetchCount();
     const interval = setInterval(fetchCount, 30000);
 
-    const supabase = createClient();
-    const channel = supabase
-      .channel("notifications")
-      .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => {
-        fetchCount();
-        if (open) fetchNotifications();
-      })
-      .subscribe();
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping notifications realtime");
+      return () => clearInterval(interval);
+    }
 
-    return () => {
-      clearInterval(interval);
-      supabase.removeChannel(channel);
-    };
+    try {
+      const supabase = createClient();
+      const channel = supabase
+        .channel("notifications")
+        .on("postgres_changes", { event: "*", schema: "public", table: "notifications" }, () => {
+          fetchCount();
+          if (open) fetchNotifications();
+        })
+        .subscribe();
+
+      return () => {
+        clearInterval(interval);
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup notifications realtime:", error);
+      return () => clearInterval(interval);
+    }
   }, [fetchCount, open, fetchNotifications]);
 
   useEffect(() => {

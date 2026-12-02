@@ -52,21 +52,31 @@ export function Announcements() {
   useEffect(() => {
     fetchAnnouncements();
 
-    // Realtime: listen for new/updated/deleted announcements
-    const channel = supabase
-      .channel("announcements")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "announcements" },
-        () => {
-          fetchAnnouncements();
-        },
-      )
-      .subscribe();
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping announcements realtime");
+      return;
+    }
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    try {
+      // Realtime: listen for new/updated/deleted announcements
+      const channel = supabase
+        .channel("announcements")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "announcements" },
+          () => {
+            fetchAnnouncements();
+          },
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup announcements realtime:", error);
+    }
   }, [supabase, fetchAnnouncements]);
 
   const closeModal = (a: Announcement) => {

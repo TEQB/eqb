@@ -42,16 +42,26 @@ function StudyGroupsPageInner() {
   useEffect(() => {
     load();
 
-    const supabase = createClient();
-    const channel = supabase
-      .channel("study-groups-list")
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_groups" }, () => load())
-      .on("postgres_changes", { event: "*", schema: "public", table: "study_group_members" }, () => load())
-      .subscribe();
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping study groups realtime");
+      return;
+    }
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    try {
+      const supabase = createClient();
+      const channel = supabase
+        .channel("study-groups-list")
+        .on("postgres_changes", { event: "*", schema: "public", table: "study_groups" }, () => load())
+        .on("postgres_changes", { event: "*", schema: "public", table: "study_group_members" }, () => load())
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup study groups realtime:", error);
+    }
   }, []);
 
   const handleJoin = async (codeOverride?: string) => {

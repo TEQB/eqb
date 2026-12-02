@@ -202,57 +202,68 @@ function StudyGroupChatPageInner() {
 
   useEffect(() => {
     if (!id) return;
-    const channel = supabase
-      .channel(`group-${id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "study_group_messages", filter: `group_id=eq.${id}` },
-        (payload) => {
-          const msg = payload.new as Message;
-          upsertMessage(msg);
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "study_group_messages", filter: `group_id=eq.${id}` },
-        (payload) => {
-          const msg = payload.new as Message;
-          setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m)));
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "study_group_members", filter: `group_id=eq.${id}` },
-        () => {
-          loadDetail();
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "study_group_typing", filter: `group_id=eq.${id}` },
-        () => {
-          // Refresh typing indicators
-          fetch(`/api/study-groups/${id}/typing`)
-            .then((res) => res.json())
-            .then((data) => setTypingUsers(data.typing_users || []))
-            .catch(() => {});
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "study_group_message_reactions", filter: `group_id=eq.${id}` },
-        () => {
-          // Reload messages to get updated reactions
-          fetch(`/api/study-groups/${id}/messages`)
-            .then((res) => res.json())
-            .then((data) => setMessages(data.messages || []))
-            .catch(() => {});
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
+
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping study group realtime");
+      return;
+    }
+
+    try {
+      const channel = supabase
+        .channel(`group-${id}`)
+        .on(
+          "postgres_changes",
+          { event: "INSERT", schema: "public", table: "study_group_messages", filter: `group_id=eq.${id}` },
+          (payload) => {
+            const msg = payload.new as Message;
+            upsertMessage(msg);
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "study_group_messages", filter: `group_id=eq.${id}` },
+          (payload) => {
+            const msg = payload.new as Message;
+            setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, ...msg } : m)));
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "study_group_members", filter: `group_id=eq.${id}` },
+          () => {
+            loadDetail();
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "study_group_typing", filter: `group_id=eq.${id}` },
+          () => {
+            // Refresh typing indicators
+            fetch(`/api/study-groups/${id}/typing`)
+              .then((res) => res.json())
+              .then((data) => setTypingUsers(data.typing_users || []))
+              .catch(() => {});
+          },
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "study_group_message_reactions", filter: `group_id=eq.${id}` },
+          () => {
+            // Reload messages to get updated reactions
+            fetch(`/api/study-groups/${id}/messages`)
+              .then((res) => res.json())
+              .then((data) => setMessages(data.messages || []))
+              .catch(() => {});
+          },
+        )
+        .subscribe();
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup study group realtime:", error);
+    }
   }, [id, supabase, upsertMessage]);
 
   useEffect(() => {

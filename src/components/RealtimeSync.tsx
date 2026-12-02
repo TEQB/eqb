@@ -9,23 +9,33 @@ export function RealtimeSync({ tables }: { tables: string[] }) {
   const supabase = createClient();
 
   useEffect(() => {
-    const channel = supabase.channel("realtime-sync");
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping realtime sync");
+      return;
+    }
 
-    tables.forEach((table) => {
-      channel.on(
-        "postgres_changes",
-        { event: "*", schema: "public", table },
-        () => {
-          router.refresh();
-        },
-      );
-    });
+    try {
+      const channel = supabase.channel("realtime-sync");
 
-    channel.subscribe();
+      tables.forEach((table) => {
+        channel.on(
+          "postgres_changes",
+          { event: "*", schema: "public", table },
+          () => {
+            router.refresh();
+          },
+        );
+      });
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      channel.subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup realtime sync:", error);
+    }
   }, [supabase, router, tables]);
 
   return null;

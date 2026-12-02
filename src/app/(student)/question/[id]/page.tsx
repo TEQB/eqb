@@ -159,16 +159,26 @@ export default function QuestionPage({
     };
     loadData();
 
-    const channel = supabase
-      .channel(`question-${params.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "past_questions", filter: `id=eq.${params.id}` }, () => loadData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "solutions", filter: `question_id=eq.${params.id}` }, () => loadData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "past_question_pages", filter: `question_id=eq.${params.id}` }, () => loadData())
-      .subscribe();
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping question realtime");
+      return;
+    }
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    try {
+      const channel = supabase
+        .channel(`question-${params.id}`)
+        .on("postgres_changes", { event: "*", schema: "public", table: "past_questions", filter: `id=eq.${params.id}` }, () => loadData())
+        .on("postgres_changes", { event: "*", schema: "public", table: "solutions", filter: `question_id=eq.${params.id}` }, () => loadData())
+        .on("postgres_changes", { event: "*", schema: "public", table: "past_question_pages", filter: `question_id=eq.${params.id}` }, () => loadData())
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup question realtime:", error);
+    }
   }, [params.id]);
 
   if (loading) {

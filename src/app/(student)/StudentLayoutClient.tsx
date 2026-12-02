@@ -49,23 +49,34 @@ export function StudentLayoutClient({
   // Realtime: refresh server components when this student's profile changes
   // (e.g. admin unlock) so lock state updates without a manual refresh.
   useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`profile-${profile.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "profiles",
-          filter: `id=eq.${profile.id}`,
-        },
-        () => router.refresh(),
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    // Check if WebSocket is available (iOS Safari blocks it in some contexts)
+    if (typeof window !== "undefined" && typeof WebSocket === "undefined") {
+      console.warn("WebSocket not available, skipping realtime subscription");
+      return;
+    }
+
+    try {
+      const supabase = createClient();
+      const channel = supabase
+        .channel(`profile-${profile.id}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "profiles",
+            filter: `id=eq.${profile.id}`,
+          },
+          () => router.refresh(),
+        )
+        .subscribe();
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    } catch (error) {
+      console.error("Failed to setup realtime subscription:", error);
+      // Don't crash the app if realtime fails
+    }
   }, [profile.id, router]);
 
   return (
