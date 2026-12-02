@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import dynamic from "next/dynamic";
 import "./globals.css";
 import { validateEnv } from "@/lib/env";
+import { getSiteUrl } from "@/lib/site-url";
 import { Toaster } from "@/components/ui/toaster";
 import { ActivityTracker } from "@/components/activity/ActivityTracker";
 import { AuthProvider } from "@/lib/auth-context";
@@ -41,7 +42,7 @@ export const metadata: Metadata = {
     template: "%s | EQB",
   },
   description: "EQB is the Electronic Question Bank for browsing, downloading, and uploading past examination questions.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"),
+  metadataBase: new URL(getSiteUrl()),
   icons: {
     icon: [
       { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },

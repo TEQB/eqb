@@ -9,6 +9,7 @@ import { validateUUID } from "@/lib/utils";
 import { sendEmail } from "@/lib/mailer";
 import { broadcastSchema } from "@/lib/validations";
 import { renderWelcomeEmail } from "@/lib/email-templates";
+import { getSiteUrl } from "@/lib/site-url";
 import { createNotification, notifyAdmins, notifyCourseStudents } from "@/lib/notifications";
 
 async function assertAdmin() {
@@ -1298,7 +1299,7 @@ export async function POST(req: NextRequest) {
         const { data: linkData } = await service.auth.admin.generateLink({
           type: "recovery",
           email: inviteEmail,
-          options: { redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || process.env.URL || process.env.VERCEL_URL || req.nextUrl.origin}/admin/${req.nextUrl.pathname.split("/")[2]}/login` },
+          options: { redirectTo: `${getSiteUrl()}/admin/${req.nextUrl.pathname.split("/")[2]}/login` },
         });
 
         const recoveryLink = linkData?.properties?.action_link || null;
@@ -2502,7 +2503,7 @@ Return JSON only.`;
           return NextResponse.json({ error: "Admin profile not found" }, { status: 500 });
         }
 
-        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://eqb.info";
+        const baseUrl = getSiteUrl();
         const replacePlaceholders = (
           text: string,
           student: { full_name: string; matric_number: string | null; current_level: number | null; programme_id: string | null },
@@ -2690,7 +2691,7 @@ Return JSON only.`;
       }
 
       case "preview-onboarding-email": {
-        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://eqb.info";
+        const baseUrl = getSiteUrl();
         const welcome = renderWelcomeEmail({
           config: {
             enabled: true, // preview ignores the enabled flag
@@ -2732,7 +2733,7 @@ Return JSON only.`;
           return NextResponse.json({ error: "No email on admin account" }, { status: 400 });
         }
 
-        const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://eqb.info";
+        const baseUrl = getSiteUrl();
         const welcome = renderWelcomeEmail({
           config: {
             enabled: true, // test send ignores the enabled flag

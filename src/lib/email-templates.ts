@@ -1,3 +1,5 @@
+import { getSiteUrl } from "@/lib/site-url";
+
 const BRAND = {
   crimson: "#7A1030",
   gold: "#D4A017",
@@ -69,7 +71,7 @@ export function otpTemplate(otp: string): { subject: string; html: string } {
 }
 
 export function welcomeTemplate(name: string): { subject: string; html: string } {
-  const cta = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const cta = getSiteUrl();
   const content = [
     '<h2 style="margin:0 0 12px;font-size:22px;font-weight:700;color:' + BRAND.darkText + ';">Welcome to EQB' + (name ? ", " + escapeHtml(name) : "") + "!</h2>",
     '<p style="margin:0 0 20px;font-size:15px;color:' + BRAND.mutedText + ';line-height:1.65;">Your account has been created successfully. You can now access past questions, submit solutions, and rate community content on the EQB platform.</p>',
