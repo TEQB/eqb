@@ -16,9 +16,10 @@ export async function POST(req: Request) {
     const body = await req.json();
     const parsed = completePasswordResetSchema.safeParse(body);
     if (!parsed.success) {
-      logger.warn({ event: "reset_password.complete.invalid_input", message: "Invalid complete password reset body", ip, metadata: { errors: parsed.error.issues } });
+      const errors = parsed.error.issues.map(i => ({ path: i.path.join('.'), message: i.message }));
+      logger.warn({ event: "reset_password.complete.invalid_input", message: "Invalid complete password reset body", ip, email: body.email, metadata: { errors, bodyKeys: Object.keys(body) } });
       return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Invalid input" },
+        { error: parsed.error.issues[0]?.message || "Invalid input", details: errors },
         { status: 400 },
       );
     }
